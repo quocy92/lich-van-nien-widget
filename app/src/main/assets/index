@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lịch Vạn Niên & Widget</title>
+  <style>
+    :root {
+      --bg: #0d1017;
+      --card: #161b26;
+      --border: rgba(255,255,255,0.08);
+      --gold: #f59e0b;
+      --red: #ef4444;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 480px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: rgba(245,158,11,0.15); color: #fcd34d; padding: 5px 10px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+    .solar-big { font-size: 58px; font-weight: 800; color: var(--red); line-height: 1; margin: 10px 0; }
+    .lunar-title { font-size: 20px; font-weight: 700; color: var(--gold); }
+    .sub-info { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+    .quote { font-style: italic; color: #d1d5db; font-size: 14px; border-left: 3px solid var(--gold); padding-left: 10px; }
+    h3 { font-size: 15px; margin-bottom: 10px; color: #e5e7eb; }
+    .row-input { display: flex; gap: 8px; margin-bottom: 8px; }
+    input, select {
+      background: #0f131c; border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 12px; font-size: 14px; width: 100%;
+    }
+    button {
+      background: var(--gold); color: #111; border: none; padding: 10px 14px;
+      border-radius: 12px; font-weight: 700; font-size: 14px; cursor: pointer; width: 100%;
+    }
+    .event-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px;
+    }
+    .event-item:last-child { border-bottom: none; }
+    .del-btn { background: rgba(239,68,68,0.2); color: #fca5a5; width: auto; padding: 4px 10px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header-row">
+      <span id="weekday" style="color:#ef4444;font-weight:700;">THỨ HAI</span>
+      <span class="badge" id="weatherBadge">Đang tải thời tiết...</span>
+    </div>
+    <div class="solar-big" id="solarDay">14</div>
+    <div id="solarMonthYear" style="color:#9ca3af;font-size:14px;">Tháng 12, 2026</div>
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,0.08);margin:12px 0;">
+    <div class="lunar-title" id="lunarText">--/-- Âm lịch</div>
+    <div class="sub-info" id="canChiText">Can Chi ngày / tháng / năm</div>
+    <div class="sub-info" id="hoangDaoText" style="color:#6ee7b7;">Giờ hoàng đạo: --</div>
+  </div>
+
+  <div class="card">
+    <div class="quote" id="quoteText">“Tâm an vạn sự an.”</div>
+  </div>
+
+  <div class="card">
+    <h3>Nhắc nhở & Đếm ngược Ngày giỗ / Sự kiện (Âm lịch)</h3>
+    <div class="row-input">
+      <input type="text" id="evName" placeholder="VD: Giỗ ông nội, Rằm tháng Giêng..." />
+    </div>
+    <div class="row-input">
+      <input type="number" id="evDay" min="1" max="30" placeholder="Ngày Âm (1-30)" />
+      <input type="number" id="evMonth" min="1" max="12" placeholder="Tháng Âm (1-12)" />
+    </div>
+    <button onclick="addEvent()">Lưu & Đồng bộ ra Widget</button>
+    <div id="eventList" style="margin-top:12px;"></div>
+  </div>
+
+  <script>
+    const QUOTES = [
+      "“Tâm an vạn sự an.”",
+      "“Uống nước nhớ nguồn, ăn quả nhớ người trồng cây.”",
+      "“Mỗi ngày mới là một khởi đầu tốt đẹp.”",
+      "“Gia hòa vạn sự hưng.”",
+      "“Tích đức hành thiện, phúc lộc tự đến.”"
+    ];
+
+    function jdFromDate(dd, mm, yy) {
+      const a = Math.floor((14 - mm) / 12);
+      const y = yy + 4800 - a;
+      const m = mm + 12 * a - 3;
+      let jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+      if (jd < 2299161) jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+      return jd;
+    }
+
+    function getNewMoonDay(k, tz) {
+      const T = k / 1236.85, T2 = T * T, T3 = T2 * T, dr = Math.PI / 180;
+      let jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3 + 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+      const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+      const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+      const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+      let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M) - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr) - 0.0004 * Math.sin(dr * 3 * Mpr) + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr)) - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M)) - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr)) + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+      const deltat = T < -11 ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T3 * T : -0.000278 + 0.000265 * T + 0.000262 * T2;
+      return Math.floor(jd1 + C1 - deltat + 0.5 + tz / 24);
+    }
+
+    function getSunLongitude(dayNumber, tz) {
+      const T = (dayNumber - 2451545.5 - tz / 24) / 36525, T2 = T * T, dr = Math.PI / 180;
+      const M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+      const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+      let DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M) + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+      let L = (L0 + DL) * dr;
+      L = L - Math.PI * 2 * Math.floor(L / (Math.PI * 2));
+      return Math.floor(L / Math.PI * 6);
+    }
+
+    function getLunarMonth11(yy, tz) {
+      const k = Math.floor((jdFromDate(31, 12, yy) - 2415021) / 29.530588853);
+      let nm = getNewMoonDay(k, tz);
+      if (getSunLongitude(nm, tz) >= 9) nm = getNewMoonDay(k - 1, tz);
+      return nm;
+    }
+
+    function getLeapMonthOffset(a11, tz) {
+      const k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+      let last = 0, i = 1, arc = getSunLongitude(getNewMoonDay(k + i, tz), tz);
+      do { last = arc; i++; arc = getSunLongitude(getNewMoonDay(k + i, tz), tz); } while (arc !== last && i < 14);
+      return i - 1;
+    }
+
+    function solarToLunar(dd, mm, yy, tz = 7) {
+      const dayNumber = jdFromDate(dd, mm, yy);
+      const k = Math.floor((dayNumber - 2415021.076998695) / 29.530588853);
+      let monthStart = getNewMoonDay(k + 1, tz);
+      if (monthStart > dayNumber) monthStart = getNewMoonDay(k, tz);
+      let a11 = getLunarMonth11(yy, tz), b11 = a11, lunarYear;
+      if (a11 >= monthStart) { lunarYear = yy; a11 = getLunarMonth11(yy - 1, tz); }
+      else { lunarYear = yy + 1; b11 = getLunarMonth11(yy + 1, tz); }
+      const lunarDay = dayNumber - monthStart + 1;
+      const diff = Math.floor((monthStart - a11) / 29);
+      let lunarLeap = 0, lunarMonth = diff + 11;
+      if (b11 - a11 > 365) {
+        const leapDiff = getLeapMonthOffset(a11, tz);
+        if (diff >= leapDiff) { lunarMonth = diff + 10; if (diff === leapDiff) lunarLeap = 1; }
+      }
+      if (lunarMonth > 12) lunarMonth -= 12;
+      if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
+      return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap, jd: dayNumber };
+    }
+
+    const CAN = ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"];
+    const CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
+    const WEEKDAYS = ["CHỦ NHẬT", "THỨ HAI", "THỨ BA", "THỨ TƯ", "THỨ NĂM", "THỨ SÁU", "THỨ BẢY"];
+    const GIO_HD = ["110100101100", "001101001011", "110011010010", "101100110100", "001011001101", "010010110011"];
+
+    let currentWeather = "25°C • Hà Tĩnh";
+    const todayQuote = QUOTES[new Date().getDate() % QUOTES.length];
+
+    function daysUntilLunar(targetDay, targetMonth) {
+      const now = new Date();
+      const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      for (let i = 0; i <= 380; i++) {
+        const d = new Date(base.getTime() + i * 86400000);
+        const l = solarToLunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
+        if (l.day === targetDay && l.month === targetMonth && l.leap === 0) return i;
+      }
+      return -1;
+    }
+
+    function renderAll() {
+      const now = new Date();
+      const dd = now.getDate(), mm = now.getMonth() + 1, yy = now.getFullYear();
+      const l = solarToLunar(dd, mm, yy);
+      const chiDayIdx = (l.jd + 1) % 12;
+      const hdPattern = GIO_HD[chiDayIdx % 6];
+      const hdList = [];
+      for (let i = 0; i < 12; i++) if (hdPattern[i] === "1") hdList.push(CHI[i]);
+
+      document.getElementById("weekday").textContent = WEEKDAYS[now.getDay()];
+      document.getElementById("solarDay").textContent = dd;
+      document.getElementById("solarMonthYear").textContent = `Tháng ${mm}, ${yy}`;
+      document.getElementById("lunarText").textContent = `Ngày ${l.day} tháng ${l.month}${l.leap ? " (Nhuận)" : ""} năm ${CAN[(l.year + 6) % 10]} ${CHI[(l.year + 8) % 12]}`;
+      document.getElementById("canChiText").textContent = `Ngày ${CAN[(l.jd + 9) % 10]} ${CHI[chiDayIdx]} • Tháng ${CAN[(l.year * 12 + l.month + 3) % 10]} ${CHI[(l.month + 1) % 12]}`;
+      document.getElementById("hoangDaoText").textContent = `Giờ hoàng đạo: ${hdList.join(", ")}`;
+      document.getElementById("quoteText").textContent = todayQuote;
+
+      const events = JSON.parse(localStorage.getItem("lunar_events") || '[{"name":"Rằm tháng Giêng","day":15,"month":1}]');
+      const listEl = document.getElementById("eventList");
+      listEl.innerHTML = "";
+      let nearestSummary = "Chưa có sự kiện";
+      let minDays = 999;
+
+      events.forEach((ev, idx) => {
+        const left = daysUntilLunar(ev.day, ev.month);
+        const label = left === 0 ? "Hôm nay!" : `Còn ${left} ngày`;
+        if (left >= 0 && left < minDays) {
+          minDays = left;
+          nearestSummary = `${ev.name} (${ev.day}/${ev.month} ÂL) - ${label}`;
+        }
+        const div = document.createElement("div");
+        div.className = "event-item";
+        div.innerHTML = `<div><b>${ev.name}</b> <span style="color:#f59e0b">(${ev.day}/${ev.month} ÂL)</span><div style="font-size:12px;color:#9ca3af">${label}</div></div><button class="del-btn" onclick="delEvent(${idx})">Xóa</button>`;
+        listEl.appendChild(div);
+      });
+
+      if (window.AndroidWidget && window.AndroidWidget.syncData) {
+        window.AndroidWidget.syncData(nearestSummary, currentWeather, todayQuote);
+      }
+    }
+
+    function addEvent() {
+      const name = document.getElementById("evName").value.trim();
+      const day = parseInt(document.getElementById("evDay").value, 10);
+      const month = parseInt(document.getElementById("evMonth").value, 10);
+      if (!name || !day || !month) return;
+      const events = JSON.parse(localStorage.getItem("lunar_events") || "[]");
+      events.push({ name, day, month });
+      localStorage.setItem("lunar_events", JSON.stringify(events));
+      document.getElementById("evName").value = "";
+      renderAll();
+    }
+
+    function delEvent(idx) {
+      const events = JSON.parse(localStorage.getItem("lunar_events") || "[]");
+      events.splice(idx, 1);
+      localStorage.setItem("lunar_events", JSON.stringify(events));
+      renderAll();
+    }
+
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=18.34&longitude=105.90&current_weather=true")
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.current_weather) {
+          currentWeather = `${Math.round(data.current_weather.temperature)}°C`;
+          document.getElementById("weatherBadge").textContent = `${currentWeather} • Việt Nam`;
+          renderAll();
+        }
+      })
+      .catch(() => {
+        document.getElementById("weatherBadge").textContent = "Thời tiết Offline";
+      });
+
+    renderAll();
+  </script>
+</body>
+</html>
