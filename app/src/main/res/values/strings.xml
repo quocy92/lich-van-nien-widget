@@ -1,1 +1,5 @@
-
+<resources>
+<string name="app_name">Lịch Vạn Niên & Widget</string>
+<string name="wname_date">Lịch Âm Dương & Sự kiện</string>
+<string name="wname_summary">Đồng hồ, Lịch & Thời tiết</string>
+</resources>
