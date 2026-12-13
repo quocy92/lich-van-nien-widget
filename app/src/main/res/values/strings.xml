@@ -1,5 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-<string name="app_name">Lịch Vạn Niên và Widget</string>
-<string name="wname_date">Lịch Âm Dương và Sự kiện</string>
-<string name="wname_summary">Đồng hồ, Lịch và Thời tiết</string>
+    <string name="app_name">Lich Van Nien Widget</string>
+    <string name="wname_date">Lich Am Duong Su Kien</string>
+    <string name="wname_summary">Dong ho Lich Thoi tiet</string>
 </resources>
