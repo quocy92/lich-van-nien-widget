@@ -19,7 +19,7 @@ jobs:
           java-version: "17"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.7"
 
@@ -30,7 +30,7 @@ jobs:
         run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Lich-Van-Nien-Widget.apk
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Lich-Van-Nien-Widget-APK
           path: app/build/outputs/apk/debug/Lich-Van-Nien-Widget.apk
